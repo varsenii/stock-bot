@@ -476,6 +476,57 @@ def _compute_fcf_cagr(fcf_series: "pd.Series") -> float | None:
     return round(cagr * 100, 2)   # e.g. 15.3 means 15.3 %/year
 
 
+def _compute_fcf_per_share_cagr(
+    fcf_series: "pd.Series",
+    shares_series: "pd.Series",
+) -> float | None:
+    """
+    Compute the annualised CAGR (%) of FCF **per share** over overlapping years.
+
+    Steps:
+      1. Drop NaN from both series and align on common fiscal years.
+      2. For each common year: ``fcf_per_share = FCF / shares_outstanding``.
+      3. Apply CAGR from the oldest to the most recent common year.
+
+    Returns None when:
+      - fewer than 2 common years with valid data
+      - either endpoint's FCF per share is ≤ 0
+    """
+    fcf_clean = fcf_series.dropna().sort_index()
+    shares_clean = shares_series.dropna().sort_index()
+
+    fcf_by_year = {ts.year: float(fcf_clean[ts]) for ts in fcf_clean.index}
+    shares_by_year = {ts.year: float(shares_clean[ts]) for ts in shares_clean.index}
+
+    common_years = sorted(set(fcf_by_year) & set(shares_by_year))
+    if len(common_years) < 2:
+        return None
+
+    # Build per-share values, skipping years where shares ≤ 0
+    per_share: dict[int, float] = {}
+    for yr in common_years:
+        s = shares_by_year[yr]
+        if s > 0:
+            per_share[yr] = fcf_by_year[yr] / s
+
+    years = sorted(per_share)
+    if len(years) < 2:
+        return None
+
+    start_val = per_share[years[0]]
+    end_val = per_share[years[-1]]
+
+    if start_val <= 0 or end_val <= 0:
+        return None
+
+    n_years = years[-1] - years[0]
+    if n_years <= 0:
+        return None
+
+    cagr = (end_val / start_val) ** (1.0 / n_years) - 1.0
+    return round(cagr * 100, 2)
+
+
 def _fetch_fcf(symbol: str) -> dict:
     """
     Fetch cash-flow, debt, sector, industry, and historical FCF series for a
@@ -507,12 +558,30 @@ def _fetch_fcf(symbol: str) -> dict:
         except Exception:
             revenue_series = None
 
+        # Historical shares outstanding (for FCF per share CAGR)
+        shares_series = None
+        try:
+            bs = ticker.balance_sheet
+            if not bs.empty:
+                shares_row = next(
+                    (r for r in ("Ordinary Shares Number", "Share Issued")
+                     if r in bs.index),
+                    None,
+                )
+                shares_series = bs.loc[shares_row] if shares_row else None
+        except Exception:
+            shares_series = None
+
         return {
             # Cash flow (TTM)
             "fcf": info.get("freeCashflow"),          # op. CF − capex (TTM)
             "lfcf": info.get("leveredFreeCashFlow"),   # FCF − net debt payments (TTM)
             "fcf_series": fcf_series,                  # pd.Series of annual FCF
             "revenue_series": revenue_series,          # pd.Series of annual Total Revenue
+            "shares_series": shares_series,            # pd.Series of annual shares outstanding
+            # Valuation
+            "enterprise_value": info.get("enterpriseValue"),
+            "shares_outstanding": info.get("sharesOutstanding"),
             # Debt (MRQ balance sheet)
             "total_debt": info.get("totalDebt"),       # total interest-bearing debt (MRQ)
             "total_cash": info.get("totalCash"),       # cash & equivalents (MRQ)
@@ -644,6 +713,30 @@ def _enrich_with_fcf(
                 discarded += 1
                 continue
 
+        # --- Valuation: EV/FCF and value score ---
+        ev_raw = data.get("enterprise_value")
+        ev = int(ev_raw) if ev_raw is not None else None
+
+        ev_fcf: float | None = None
+        if ev is not None and ev > 0 and fcf is not None and fcf > 0:
+            ev_fcf = round(ev / fcf, 2)
+
+        # FCF per share CAGR (needs historical FCF + shares outstanding)
+        shares_series = data.get("shares_series")
+        fcf_per_share_cagr: float | None = None
+        if fcf_series is not None and shares_series is not None:
+            try:
+                fcf_per_share_cagr = _compute_fcf_per_share_cagr(fcf_series, shares_series)
+            except Exception:
+                fcf_per_share_cagr = None
+
+        # Value score = (EV / FCF) / FCF_per_share_CAGR%
+        # Lower = cheaper relative to growth.
+        # Only meaningful when both components are positive.
+        value_score: float | None = None
+        if ev_fcf is not None and fcf_per_share_cagr is not None and fcf_per_share_cagr > 0:
+            value_score = round(ev_fcf / fcf_per_share_cagr, 2)
+
         enriched.append(dataclasses.replace(
             r,
             sector=sector,
@@ -658,6 +751,10 @@ def _enrich_with_fcf(
             revenue_cagr=revenue_cagr,
             revenue_cv=revenue_cv,
             revenue_decline_streak=revenue_decline_streak,
+            ev=ev,
+            ev_fcf=ev_fcf,
+            fcf_per_share_cagr=fcf_per_share_cagr,
+            value_score=value_score,
             total_debt=total_debt,
             net_debt=net_debt,
             total_debt_to_equity=total_debt_to_equity,

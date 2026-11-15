@@ -223,6 +223,40 @@ stock-bot/
 └── reports/                     Analysis reports (.md)
 ```
 
+## Value score
+
+The scanner computes a composite value metric for each stock:
+
+```
+Value Score = (EV / FCF) / FCF per share CAGR %
+```
+
+This answers: **how many multiples of EV/FCF am I paying per percentage point
+of FCF per share growth?** Lower is better — it means you're getting more
+growth for each unit of valuation.
+
+**Components:**
+
+| Part | Source | What it captures |
+|---|---|---|
+| EV | `Ticker.info["enterpriseValue"]` | Total price of the business (equity + net debt) |
+| FCF | `Ticker.info["freeCashflow"]` (TTM) | Cash the business actually generates |
+| EV / FCF | Computed | How expensive the business is relative to its cash flow |
+| FCF per share | Annual FCF ÷ `Ordinary Shares Number` | Per-share cash generation (accounts for dilution/buybacks) |
+| FCF per share CAGR % | CAGR of above over ~3–4 fiscal years | How fast per-share cash generation is growing |
+
+**Interpretation:**
+
+- A score of **1.0** means you pay 1× EV/FCF for each percent of growth — cheap.
+- A score of **5.0** means 5× EV/FCF per percent of growth — expensive.
+- **Blank** when FCF per share CAGR is negative, zero, or not computable
+  (both endpoints must be positive, and at least 2 fiscal years of data are needed).
+
+**Limitation:** yfinance provides ~4 fiscal years of history, so the CAGR
+spans ~3 years. The original formula averages 5-year and 10-year growth
+windows; this adapted version uses the single window available. A longer
+history would give a more stable score.
+
 ## Output columns (Excel)
 
 | Column | Description |
@@ -242,6 +276,10 @@ stock-bot/
 | P/FCF, P/LFCF | Valuation ratios |
 | FCF CAGR %, FCF CV % | Cash flow growth and stability |
 | Rev CAGR %, Rev CV % | Revenue growth and stability |
+| EV | Enterprise Value |
+| EV/FCF | Enterprise value ÷ free cash flow |
+| FCF/Share CAGR % | Annualised FCF per share growth |
+| Value Score | `(EV / FCF) / FCF_per_share_CAGR%` — lower = cheaper |
 | Total Debt, Net Debt | Balance sheet (MRQ) |
 | Debt/Equity, Net Debt/EBITDA | Leverage ratios |
 | Avg Vol, Bid/Ask, Spread | Liquidity metrics |
@@ -295,6 +333,9 @@ stock-bot/
   The LLM will still produce an analysis from the stock data alone.
 - **LLM analysis** is only as good as the model and the search results.
   Always verify with primary sources.
+- **Value score** uses ~3 years of FCF per share growth (yfinance provides ~4
+  fiscal years). The original formula averages 5-year and 10-year windows;
+  a longer-history data source would improve accuracy.
 - Intended for personal research. Not financial advice.
 
 ## Run daily (cron)

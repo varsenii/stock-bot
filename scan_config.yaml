@@ -11,7 +11,7 @@
 # Individual ISO-2 codes are also accepted (e.g. de, fr, gb).
 regions:
   - eu
-  - gb
+  # - gb
   # - de
 
 # Maximum number of tickers to fetch from the screener per run.
@@ -19,7 +19,7 @@ regions:
 # Since the drawdown filter is applied locally, we need to page through enough
 # tickers to find all candidates. Rule of thumb: at 20% drawdown roughly 1 in 5
 # profitable, liquid stocks qualifies — so set this to 5× your desired output.
-max_results: 250
+max_results: 1500
 
 
 # --- Primary filter ----------------------------------------------------------

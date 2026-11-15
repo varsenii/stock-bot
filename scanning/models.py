@@ -47,6 +47,14 @@ class StockResult:
     revenue_cagr: float | None = None        # Total Revenue CAGR % over available history
     revenue_cv: float | None = None          # Total Revenue Coefficient of Variation %
     revenue_decline_streak: int | None = None   # Consecutive annual Revenue declines
+
+    # --- Valuation (EV / FCF growth) ---
+    ev: int | None = None                    # Enterprise Value (from Ticker.info)
+    ev_fcf: float | None = None              # EV / FCF (TTM)
+    fcf_per_share_cagr: float | None = None  # FCF per share CAGR % over available history
+    value_score: float | None = None         # (EV / FCF) / FCF_per_share_CAGR%  — lower = cheaper
+
+    # --- Debt (MRQ balance sheet, except net_debt_to_ebitda) ---
     total_debt: int | None = None        # Total Debt MRQ (from balance sheet)
     net_debt: int | None = None          # Net Debt MRQ = totalDebt − totalCash
     total_debt_to_equity: float | None = None  # Total Debt / Equity MRQ (ratio, e.g. 1.47)
