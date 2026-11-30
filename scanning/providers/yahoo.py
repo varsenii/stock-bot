@@ -527,6 +527,29 @@ def _compute_fcf_per_share_cagr(
     return round(cagr * 100, 2)
 
 
+def _compute_nopat(
+    ebit_series: "pd.Series | None",
+    tax_rate_series: "pd.Series | None",
+) -> int | None:
+    """
+    Compute NOPAT = EBIT × (1 − ETR) for the most recent fiscal year in which
+    both EBIT and the effective tax rate are available.
+
+    ETR is Yahoo's "Tax Rate, Calculated" (``Tax Rate For Calcs`` in yfinance),
+    a decimal such as 0.137 for 13.7%.  Returns None when no fiscal year has
+    both inputs.
+    """
+    if ebit_series is None or tax_rate_series is None:
+        return None
+
+    df = pd.DataFrame({"ebit": ebit_series, "etr": tax_rate_series}).dropna()
+    if df.empty:
+        return None
+
+    latest = df.sort_index().iloc[-1]
+    return int(round(float(latest["ebit"]) * (1.0 - float(latest["etr"]))))
+
+
 def _fetch_fcf(symbol: str) -> dict:
     """
     Fetch cash-flow, debt, sector, industry, and historical FCF series for a
@@ -543,7 +566,10 @@ def _fetch_fcf(symbol: str) -> dict:
         except Exception:
             fcf_series = None
 
-        # Historical annual Total Revenue for revenue metrics
+        # Historical annual income statement: Total Revenue (revenue metrics)
+        # and EBIT + calculated tax rate (NOPAT inputs)
+        ebit_series = None
+        tax_rate_series = None
         try:
             stmt = ticker.income_stmt
             if not stmt.empty:
@@ -553,6 +579,10 @@ def _fetch_fcf(symbol: str) -> dict:
                     None,
                 )
                 revenue_series = stmt.loc[rev_row] if rev_row else None
+                if "EBIT" in stmt.index:
+                    ebit_series = stmt.loc["EBIT"]
+                if "Tax Rate For Calcs" in stmt.index:
+                    tax_rate_series = stmt.loc["Tax Rate For Calcs"]
             else:
                 revenue_series = None
         except Exception:
@@ -578,6 +608,8 @@ def _fetch_fcf(symbol: str) -> dict:
             "lfcf": info.get("leveredFreeCashFlow"),   # FCF − net debt payments (TTM)
             "fcf_series": fcf_series,                  # pd.Series of annual FCF
             "revenue_series": revenue_series,          # pd.Series of annual Total Revenue
+            "ebit_series": ebit_series,                # pd.Series of annual EBIT
+            "tax_rate_series": tax_rate_series,        # pd.Series of annual calculated tax rate (decimal)
             "shares_series": shares_series,            # pd.Series of annual shares outstanding
             # Valuation
             "enterprise_value": info.get("enterpriseValue"),
@@ -705,6 +737,16 @@ def _enrich_with_fcf(
             except Exception:
                 revenue_decline_streak = None
 
+        # --- NOPAT = EBIT × (1 − ETR), latest fiscal year ---
+        nopat: int | None = None
+        try:
+            nopat = _compute_nopat(
+                data.get("ebit_series"),
+                data.get("tax_rate_series"),
+            )
+        except Exception:
+            nopat = None
+
         # Local FCF CAGR filter.
         # Only discard if CAGR is computable AND below the threshold.
         # If CAGR is None (endpoint was negative — undefined), keep the stock.
@@ -751,6 +793,7 @@ def _enrich_with_fcf(
             revenue_cagr=revenue_cagr,
             revenue_cv=revenue_cv,
             revenue_decline_streak=revenue_decline_streak,
+            nopat=nopat,
             ev=ev,
             ev_fcf=ev_fcf,
             fcf_per_share_cagr=fcf_per_share_cagr,

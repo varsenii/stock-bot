@@ -276,6 +276,7 @@ history would give a more stable score.
 | P/FCF, P/LFCF | Valuation ratios |
 | FCF CAGR %, FCF CV % | Cash flow growth and stability |
 | Rev CAGR %, Rev CV % | Revenue growth and stability |
+| NOPAT (FY) | `EBIT × (1 − ETR)` for the latest fiscal year, ETR = Yahoo's "Tax Rate, Calculated" |
 | EV | Enterprise Value |
 | EV/FCF | Enterprise value ÷ free cash flow |
 | FCF/Share CAGR % | Annualised FCF per share growth |

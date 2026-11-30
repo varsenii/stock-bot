@@ -58,6 +58,8 @@ _COLUMN_LABELS: dict[str, str] = {
     "pe_ratio": "P/E Ratio",
     "dividend_yield": "Dividend Yield %",
     "market_cap": "Market Cap",
+    # Profitability (latest fiscal year)
+    "nopat": "NOPAT (FY)",
     # Earnings dates (from screener quote)
     "last_earnings_date": "Last Earnings",
     "next_earnings_date": "Next Earnings",
@@ -100,7 +102,7 @@ _RATIO_COLS = ("P/E Ratio",)
 _PCT_COLS = ("Dividend Yield %", "Spread %")
 _RATIO_COLS_FCF = ("P/FCF", "P/LFCF", "FCF CAGR %", "FCF CV %", "Rev CAGR %", "Rev CV %", "EV/FCF", "FCF/Share CAGR %", "Value Score")
 _RATIO_COLS_DEBT = ("Debt/Equity (MRQ)", "Net Debt/EBITDA (MRQ/TTM)")
-_LARGE_NUM_COLS = ("Market Cap", "FCF (TTM)", "LFCF (TTM)", "EV", "Total Debt (MRQ)", "Net Debt (MRQ)", "Avg Vol (3M)", "Avg Vol (10D)", "Avg Daily Value (3M)", "Today's Value")
+_LARGE_NUM_COLS = ("Market Cap", "NOPAT (FY)", "FCF (TTM)", "LFCF (TTM)", "EV", "Total Debt (MRQ)", "Net Debt (MRQ)", "Avg Vol (3M)", "Avg Vol (10D)", "Avg Daily Value (3M)", "Today's Value")
 
 
 # ---------------------------------------------------------------------------

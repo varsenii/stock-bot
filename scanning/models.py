@@ -48,6 +48,9 @@ class StockResult:
     revenue_cv: float | None = None          # Total Revenue Coefficient of Variation %
     revenue_decline_streak: int | None = None   # Consecutive annual Revenue declines
 
+    # --- Profitability ---
+    nopat: int | None = None             # NOPAT = EBIT × (1 − ETR), latest fiscal year (ETR = "Tax Rate, Calculated")
+
     # --- Valuation (EV / FCF growth) ---
     ev: int | None = None                    # Enterprise Value (from Ticker.info)
     ev_fcf: float | None = None              # EV / FCF (TTM)
